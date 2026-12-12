@@ -6,46 +6,96 @@
 <title>DeskBuddy</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <style>
-  :root { --bg:#0f1115; --card:#1a1d24; --text:#e8eaf0; --mute:#8b91a1; --acc:#2dd4bf; --bad:#f87171; --line:#2f3440; }
+  :root { --bg:#090e18; --card:#101827; --card-raised:#141f30; --text:#edf3ff; --mute:#90a0b7; --acc:#55e0c0; --blue:#84a9ff; --bad:#ff7f8b; --line:rgba(160,184,220,.14); }
   * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); padding:16px; max-width:560px; margin-inline:auto; }
-  h1 { font-size:20px; margin:0; }
-  h2 { font-size:13px; margin:0 0 10px; color:var(--mute); font-weight:500; text-transform:uppercase; letter-spacing:.04em; }
-  header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:8px; }
-  .pill { font-size:12px; padding:4px 10px; border-radius:99px; background:#2a2e38; color:var(--mute); white-space:nowrap; }
-  .pill.on { background:#0f3a34; color:var(--acc); }
-  .card { background:var(--card); border-radius:14px; padding:14px; margin-bottom:12px; }
-  input, select { width:100%; padding:11px; border-radius:10px; border:1px solid var(--line); background:#12141a; color:var(--text); font-size:16px; }
-  input[type=range] { padding:0; }
-  button { padding:11px 13px; border:0; border-radius:10px; background:var(--acc); color:#04201c; font-weight:600; font-size:14px; cursor:pointer; }
-  button.alt { background:#2a2e38; color:var(--text); }
-  button.on { background:var(--acc); color:#04201c; }
-  button.del { background:transparent; color:var(--bad); padding:4px 8px; flex:0; }
-  .row { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  body { min-height:100vh; margin:0; padding:clamp(16px,3vw,40px); max-width:1540px; margin-inline:auto; color:var(--text); font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; background:radial-gradient(ellipse at 82% -10%,rgba(62,107,183,.2),transparent 38%),radial-gradient(ellipse at 0% 40%,rgba(36,173,148,.08),transparent 35%),var(--bg); }
+  h1 { margin:0; font-size:clamp(22px,2.4vw,30px); letter-spacing:-.04em; line-height:1.15; }
+  h2 { display:flex; align-items:center; gap:10px; margin:0 0 16px; color:#dce7f8; font-size:14px; font-weight:650; letter-spacing:.01em; }
+  h2::before { content:""; width:4px; height:16px; border-radius:4px; background:linear-gradient(180deg,var(--acc),var(--blue)); box-shadow:0 0 14px rgba(85,224,192,.35); }
+  header { grid-column:1/-1; display:flex; justify-content:space-between; align-items:center; gap:18px; padding:4px 2px 18px; border-bottom:1px solid var(--line); margin-bottom:2px; }
+  .brand,.header-actions { display:flex; align-items:center; gap:14px; }
+  .brand-mark { width:46px; height:46px; display:grid; place-items:center; flex:0 0 auto; border:1px solid rgba(85,224,192,.3); border-radius:15px; color:var(--acc); font-size:15px; font-weight:800; letter-spacing:-.06em; background:linear-gradient(145deg,rgba(85,224,192,.18),rgba(132,169,255,.1)); box-shadow:inset 0 1px rgba(255,255,255,.08),0 8px 26px rgba(0,0,0,.2); }
+  .eyebrow { margin:0 0 3px; color:var(--acc); font-size:10px; font-weight:750; letter-spacing:.15em; text-transform:uppercase; }
+  .pill { font-size:12px; padding:7px 12px; border:1px solid var(--line); border-radius:99px; background:rgba(255,255,255,.035); color:var(--mute); white-space:nowrap; }
+  .pill.on { border-color:rgba(85,224,192,.25); background:rgba(85,224,192,.1); color:var(--acc); }
+  #appView { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:16px; align-items:start; }
+  .card { min-width:0; padding:clamp(17px,2vw,24px); border:1px solid var(--line); border-radius:18px; background:linear-gradient(145deg,rgba(20,31,48,.96),rgba(13,21,34,.97)); box-shadow:0 14px 36px rgba(0,0,0,.16),inset 0 1px rgba(255,255,255,.035); transition:border-color .2s,transform .2s,box-shadow .2s; }
+  .card:hover { border-color:rgba(132,169,255,.25); box-shadow:0 18px 42px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.045); transform:translateY(-1px); }
+  .card-message,.card-animation { grid-column:span 5; }
+  .card-screens,.card-navigation { grid-column:span 7; }
+  .card-drawing,.card-stat,.card-history,.card-users { grid-column:span 6; }
+  .card-focus,.card-reminders,.card-monitors { grid-column:span 4; }
+  input,select { width:100%; min-width:0; padding:11px 13px; border:1px solid var(--line); border-radius:11px; outline:none; background:#0b1320; color:var(--text); font:inherit; transition:border-color .18s,box-shadow .18s,background .18s; }
+  input::placeholder { color:#71819a; }
+  input:focus,select:focus { border-color:rgba(85,224,192,.58); background:#0d1726; box-shadow:0 0 0 3px rgba(85,224,192,.1); }
+  input[type=range] { padding:0; accent-color:var(--acc); }
+  button { min-height:42px; padding:10px 15px; border:1px solid transparent; border-radius:11px; background:linear-gradient(135deg,#62e8c6,#42c9b3); color:#071a1a; font:inherit; font-size:13px; font-weight:700; line-height:1.2; cursor:pointer; box-shadow:0 5px 16px rgba(57,206,176,.12); transition:filter .18s,transform .18s,border-color .18s,background .18s; }
+  button:hover { filter:brightness(1.08); transform:translateY(-1px); }
+  button:active { transform:translateY(0); }
+  button:focus-visible { outline:2px solid var(--blue); outline-offset:3px; }
+  button.alt { border-color:var(--line); background:rgba(255,255,255,.045); color:#dce7f8; box-shadow:none; }
+  button.alt:hover { border-color:rgba(132,169,255,.35); background:rgba(132,169,255,.09); }
+  button.on { background:rgba(85,224,192,.16); border-color:rgba(85,224,192,.36); color:var(--acc); box-shadow:none; }
+  button.del { min-height:32px; padding:5px 9px; border-color:rgba(255,127,139,.14); background:rgba(255,127,139,.07); color:var(--bad); box-shadow:none; }
+  .row { display:flex; gap:9px; margin-top:10px; flex-wrap:wrap; }
   .row > * { flex:1; min-width:0; }
-  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:8px; }
-  .item { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-top:1px solid var(--line); font-size:14px; }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin-top:8px; }
+  .item { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:11px 0; border-top:1px solid var(--line); font-size:14px; }
   .item span.t { overflow-wrap:anywhere; }
   .item.pick { cursor:pointer; }
   .mute { color:var(--mute); font-size:12px; }
-  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; background:var(--bad); }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:8px; background:var(--bad); box-shadow:0 0 12px currentColor; }
   .dot.up { background:var(--acc); }
-  .bars { display:flex; gap:6px; align-items:flex-end; height:60px; margin-top:10px; }
-  .bar { flex:1; background:var(--acc); border-radius:4px 4px 0 0; min-height:3px; }
-  #err { color:var(--bad); font-size:13px; min-height:18px; margin-top:6px; }
-  #map { height:260px; border-radius:10px; margin-top:10px; }
-  #pad { width:100%; height:auto; border-radius:8px; border:1px solid var(--line); touch-action:none; image-rendering:pixelated; background:#000; margin-top:8px; display:block; }
-  #navInfo { margin-top:10px; font-size:15px; min-height:20px; }
+  .bars { display:flex; gap:8px; align-items:flex-end; height:78px; margin-top:15px; padding:9px 10px 0; border:1px solid var(--line); border-radius:12px; background:rgba(0,0,0,.12); }
+  .bar { flex:1; background:linear-gradient(180deg,var(--acc),rgba(85,224,192,.35)); border-radius:5px 5px 1px 1px; min-height:3px; box-shadow:0 0 14px rgba(85,224,192,.12); }
+  #err,#err2 { color:var(--bad); font-size:13px; min-height:18px; margin-top:8px; }
+  #map { height:310px; border:1px solid var(--line); border-radius:13px; margin-top:12px; overflow:hidden; }
+  #pad { width:100%; height:auto; border:1px solid var(--line); border-radius:12px; touch-action:none; image-rendering:pixelated; background:#05080d; margin-top:8px; display:block; }
+  #navInfo { margin-top:12px; min-height:20px; color:#b9c9df; font-size:13px; }
+  #loginView { min-height:calc(100vh - 2 * clamp(16px,3vw,40px)); display:grid; place-items:center; }
+  .login-card { width:min(100%,440px); padding:clamp(26px,5vw,42px); border:1px solid var(--line); border-radius:24px; background:linear-gradient(145deg,rgba(20,31,48,.98),rgba(10,17,29,.98)); box-shadow:0 30px 90px rgba(0,0,0,.38); }
+  .login-card .brand-mark { margin-bottom:28px; }
+  .login-card h1 { margin:5px 0 8px; font-size:32px; }
+  .login-copy { margin:0 0 24px; color:var(--mute); }
+  .login-card .row button { width:100%; }
+  .admin .item:last-child { padding-bottom:0; }
   .hide { display:none !important; }
+  @media (max-width:1050px) {
+    .card-message,.card-screens,.card-animation,.card-navigation { grid-column:span 6; }
+    .card-focus,.card-reminders,.card-monitors { grid-column:span 6; }
+  }
+  @media (max-width:680px) {
+    body { padding:15px; }
+    #appView { grid-template-columns:minmax(0,1fr); gap:12px; }
+    header { padding-bottom:14px; }
+    .brand,.header-actions { gap:9px; }
+    .brand-mark { width:40px; height:40px; border-radius:13px; }
+    .brand .eyebrow { font-size:9px; }
+    .header-actions { flex-wrap:wrap; justify-content:flex-end; }
+    #dev { order:2; }
+    header button { padding-inline:11px; }
+    .card-message,.card-screens,.card-animation,.card-navigation,.card-drawing,.card-stat,.card-focus,.card-reminders,.card-monitors,.card-history,.card-users { grid-column:1; }
+    .card { padding:17px; border-radius:15px; }
+    #map { height:250px; }
+  }
+  @media (max-height:520px) {
+    #loginView { min-height:0; align-content:start; padding-block:16px; }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    *,*::before,*::after { scroll-behavior:auto !important; transition-duration:.01ms !important; }
+  }
 </style>
 </head>
 <body>
 
 <div id="loginView" class="hide">
-  <div class="card" style="margin-top:12vh">
-    <h1 style="margin-bottom:12px">DeskBuddy</h1>
-    <input id="lu" placeholder="Username" autocomplete="username">
-    <div class="row"><input id="lp" type="password" placeholder="Password" autocomplete="current-password"></div>
+  <div class="login-card">
+    <div class="brand-mark" aria-hidden="true">DB</div>
+    <p class="eyebrow">YOUR DESK, IN SYNC</p>
+    <h1>Welcome back</h1>
+    <p class="login-copy">Sign in to your DeskBuddy workspace.</p>
+    <input id="lu" placeholder="Username" autocomplete="username" aria-label="Username">
+    <div class="row"><input id="lp" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password"></div>
     <div class="row"><button id="loginBtn">Log in</button></div>
     <div id="err"></div>
   </div>
@@ -53,12 +103,17 @@
 
 <div id="appView" class="hide">
   <header>
-    <h1>DeskBuddy</h1>
-    <span id="dev" class="pill">device ?</span>
-    <button class="alt" id="logout">Log out</button>
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">DB</div>
+      <div><p class="eyebrow">PERSONAL DESK CONTROL</p><h1>DeskBuddy</h1></div>
+    </div>
+    <div class="header-actions">
+      <span id="dev" class="pill">device ?</span>
+      <button class="alt" id="logout">Log out</button>
+    </div>
   </header>
 
-  <div class="card ctl">
+  <div class="card ctl card-message">
     <h2>Send to desk</h2>
     <input id="msg" placeholder="Client call at 3 PM" maxlength="80">
     <div class="row"><button id="send">Send</button><button class="alt" id="dnd">Do not disturb: off</button></div>
@@ -69,7 +124,7 @@
     </div>
   </div>
 
-  <div class="card ctl">
+  <div class="card ctl card-screens">
     <h2>Screens</h2>
     <div class="row">
       <button class="alt" data-mode="clock">Clock</button>
@@ -83,7 +138,7 @@
     <input type="range" id="bright" min="0" max="255" value="150">
   </div>
 
-  <div class="card ctl">
+  <div class="card ctl card-animation">
     <h2>Animated text</h2>
     <input id="aText" placeholder="Ship it today" maxlength="80">
     <div class="row">
@@ -99,7 +154,7 @@
     <div class="row"><button id="aPlay">Play on desk</button></div>
   </div>
 
-  <div class="card ctl">
+  <div class="card ctl card-navigation">
     <h2>Navigation</h2>
     <div class="row">
       <input id="nSearch" placeholder="Search a place" style="flex:3">
@@ -122,7 +177,7 @@
     <div id="map"></div>
   </div>
 
-  <div class="card ctl">
+  <div class="card ctl card-drawing">
     <h2>Draw on the desk</h2>
     <canvas id="pad"></canvas>
     <div class="row">
@@ -139,14 +194,14 @@
     <div class="row"><button id="dSend">Show on desk</button></div>
   </div>
 
-  <div class="card ctl">
+  <div class="card ctl card-stat">
     <h2>Stat screen</h2>
     <div class="row"><input id="stLabel" placeholder="Leads today" maxlength="21"><input id="stValue" placeholder="12" maxlength="12"></div>
     <div class="row"><button id="stSend">Show on desk</button></div>
     <div class="mute" style="margin-top:8px">Other apps can update it with the generic webhook: {"label":"Leads today","value":"12"}</div>
   </div>
 
-  <div class="card">
+  <div class="card card-focus">
     <h2>Focus timer</h2>
     <div class="row ctl">
       <input id="mins" type="number" value="25" min="1" max="180" style="max-width:90px">
@@ -157,7 +212,7 @@
     <div class="bars" id="pBars"></div>
   </div>
 
-  <div class="card admin">
+  <div class="card admin card-reminders">
     <h2>Reminders</h2>
     <input id="sText" placeholder="Stand-up call" maxlength="80">
     <div class="row">
@@ -175,20 +230,20 @@
     <div id="sList"></div>
   </div>
 
-  <div class="card admin">
+  <div class="card admin card-monitors">
     <h2>Website monitors</h2>
     <input id="mUrl" placeholder="https://yourclient.com">
     <div class="row"><button id="mAdd">Add monitor</button></div>
     <div id="mList"></div>
   </div>
 
-  <div class="card">
+  <div class="card card-history">
     <h2>History</h2>
     <div class="row admin"><button class="alt" id="hClear">Clear history</button></div>
     <div id="hList"></div>
   </div>
 
-  <div class="card admin">
+  <div class="card admin card-users">
     <h2>Users</h2>
     <input id="uName" placeholder="Username">
     <div class="row">
