@@ -43,7 +43,12 @@ app.get('/device/poll', deviceAuth, (req, res) => {
   const timer = setTimeout(finish, 8000);
   device.waiters.add(finish);
   device.refresh();
-  req.on('close', () => { done = true; clearTimeout(timer); device.waiters.delete(finish); });
+  res.on('close', () => {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    device.waiters.delete(finish);
+  });
 });
 
 app.post('/device/event', deviceAuth, express.text({ type: '*/*', limit: '1kb' }), (req, res) => {
