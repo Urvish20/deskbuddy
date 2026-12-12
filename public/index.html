@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeskBuddy</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root { --bg:#0f1115; --card:#1a1d24; --text:#e8eaf0; --mute:#8b91a1; --acc:#2dd4bf; --bad:#f87171; --line:#2f3440; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); padding:16px; max-width:560px; margin-inline:auto; }
+  h1 { font-size:20px; margin:0; }
+  h2 { font-size:13px; margin:0 0 10px; color:var(--mute); font-weight:500; text-transform:uppercase; letter-spacing:.04em; }
+  header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:8px; }
+  .pill { font-size:12px; padding:4px 10px; border-radius:99px; background:#2a2e38; color:var(--mute); white-space:nowrap; }
+  .pill.on { background:#0f3a34; color:var(--acc); }
+  .card { background:var(--card); border-radius:14px; padding:14px; margin-bottom:12px; }
+  input, select { width:100%; padding:11px; border-radius:10px; border:1px solid var(--line); background:#12141a; color:var(--text); font-size:16px; }
+  input[type=range] { padding:0; }
+  button { padding:11px 13px; border:0; border-radius:10px; background:var(--acc); color:#04201c; font-weight:600; font-size:14px; cursor:pointer; }
+  button.alt { background:#2a2e38; color:var(--text); }
+  button.on { background:var(--acc); color:#04201c; }
+  button.del { background:transparent; color:var(--bad); padding:4px 8px; flex:0; }
+  .row { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  .row > * { flex:1; min-width:0; }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:8px; }
+  .item { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-top:1px solid var(--line); font-size:14px; }
+  .item span.t { overflow-wrap:anywhere; }
+  .item.pick { cursor:pointer; }
+  .mute { color:var(--mute); font-size:12px; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; background:var(--bad); }
+  .dot.up { background:var(--acc); }
+  .bars { display:flex; gap:6px; align-items:flex-end; height:60px; margin-top:10px; }
+  .bar { flex:1; background:var(--acc); border-radius:4px 4px 0 0; min-height:3px; }
+  #err { color:var(--bad); font-size:13px; min-height:18px; margin-top:6px; }
+  #map { height:260px; border-radius:10px; margin-top:10px; }
+  #pad { width:100%; height:auto; border-radius:8px; border:1px solid var(--line); touch-action:none; image-rendering:pixelated; background:#000; margin-top:8px; display:block; }
+  #navInfo { margin-top:10px; font-size:15px; min-height:20px; }
+  .hide { display:none !important; }
+</style>
+</head>
+<body>
+
+<div id="loginView" class="hide">
+  <div class="card" style="margin-top:12vh">
+    <h1 style="margin-bottom:12px">DeskBuddy</h1>
+    <input id="lu" placeholder="Username" autocomplete="username">
+    <div class="row"><input id="lp" type="password" placeholder="Password" autocomplete="current-password"></div>
+    <div class="row"><button id="loginBtn">Log in</button></div>
+    <div id="err"></div>
+  </div>
+</div>
+
+<div id="appView" class="hide">
+  <header>
+    <h1>DeskBuddy</h1>
+    <span id="dev" class="pill">device ?</span>
+    <button class="alt" id="logout">Log out</button>
+  </header>
+
+  <div class="card ctl">
+    <h2>Send to desk</h2>
+    <input id="msg" placeholder="Client call at 3 PM" maxlength="80">
+    <div class="row"><button id="send">Send</button><button class="alt" id="dnd">Do not disturb: off</button></div>
+    <div class="row">
+      <button class="alt q" data-q="Take a water break">Water</button>
+      <button class="alt q" data-q="Stand up and stretch">Stretch</button>
+      <button class="alt q" data-q="Meeting in 5 minutes">Meeting</button>
+    </div>
+  </div>
+
+  <div class="card ctl">
+    <h2>Screens</h2>
+    <div class="row">
+      <button class="alt" data-mode="clock">Clock</button>
+      <button class="alt" data-mode="weather">Weather</button>
+      <button class="alt" data-mode="stat">Stat</button>
+      <button class="alt" data-mode="inbox">Inbox</button>
+    </div>
+    <div class="mute" style="margin-top:12px">Faces</div>
+    <div class="grid" id="faceGrid"></div>
+    <div class="mute" style="margin-top:12px">Brightness <span id="bv">150</span></div>
+    <input type="range" id="bright" min="0" max="255" value="150">
+  </div>
+
+  <div class="card ctl">
+    <h2>Animated text</h2>
+    <input id="aText" placeholder="Ship it today" maxlength="80">
+    <div class="row">
+      <select id="aEffect">
+        <option value="typewriter">Typewriter</option>
+        <option value="scroll">Scrolling banner</option>
+        <option value="wave">Wave</option>
+        <option value="words">One word at a time</option>
+      </select>
+    </div>
+    <div class="mute" style="margin-top:10px">Speed: <span id="aSv">50</span> ms (lower is faster)</div>
+    <input type="range" id="aSpeed" min="10" max="200" value="50">
+    <div class="row"><button id="aPlay">Play on desk</button></div>
+  </div>
+
+  <div class="card ctl">
+    <h2>Navigation</h2>
+    <div class="row">
+      <input id="nSearch" placeholder="Search a place" style="flex:3">
+      <button id="nFind" style="flex:1">Search</button>
+    </div>
+    <div id="nResults"></div>
+    <div class="row">
+      <select id="nProf">
+        <option value="routed-car">Car</option>
+        <option value="routed-bike">Bike</option>
+        <option value="routed-foot">Walk</option>
+      </select>
+    </div>
+    <div class="row">
+      <button id="nStart">Start</button>
+      <button class="alt" id="nSim">Simulate</button>
+      <button class="alt" id="nStop">Stop</button>
+    </div>
+    <div id="navInfo" class="mute">Pick a destination, then Start. Keep this page open and the screen on while driving.</div>
+    <div id="map"></div>
+  </div>
+
+  <div class="card ctl">
+    <h2>Draw on the desk</h2>
+    <canvas id="pad"></canvas>
+    <div class="row">
+      <button class="alt" id="dDraw">Draw</button>
+      <button class="alt" id="dErase">Erase</button>
+      <select id="dSize"><option value="1">Thin</option><option value="2">Thick</option></select>
+    </div>
+    <div class="row">
+      <button class="alt" id="dClear">Clear</button>
+      <button class="alt" id="dInvert">Invert</button>
+      <button class="alt" id="dImg">Photo</button>
+    </div>
+    <input id="dFile" type="file" accept="image/*" class="hide">
+    <div class="row"><button id="dSend">Show on desk</button></div>
+  </div>
+
+  <div class="card ctl">
+    <h2>Stat screen</h2>
+    <div class="row"><input id="stLabel" placeholder="Leads today" maxlength="21"><input id="stValue" placeholder="12" maxlength="12"></div>
+    <div class="row"><button id="stSend">Show on desk</button></div>
+    <div class="mute" style="margin-top:8px">Other apps can update it with the generic webhook: {"label":"Leads today","value":"12"}</div>
+  </div>
+
+  <div class="card">
+    <h2>Focus timer</h2>
+    <div class="row ctl">
+      <input id="mins" type="number" value="25" min="1" max="180" style="max-width:90px">
+      <button id="pStart">Start</button>
+      <button class="alt" id="pStop">Stop</button>
+    </div>
+    <div class="mute" id="pToday" style="margin-top:10px"></div>
+    <div class="bars" id="pBars"></div>
+  </div>
+
+  <div class="card admin">
+    <h2>Reminders</h2>
+    <input id="sText" placeholder="Stand-up call" maxlength="80">
+    <div class="row">
+      <select id="sType">
+        <option value="daily">Every day</option>
+        <option value="weekdays">Weekdays</option>
+        <option value="once">One time</option>
+      </select>
+    </div>
+    <div class="row">
+      <input id="sTime" type="time" value="16:00">
+      <input id="sDate" type="datetime-local" class="hide">
+    </div>
+    <div class="row"><button id="sAdd">Add reminder</button></div>
+    <div id="sList"></div>
+  </div>
+
+  <div class="card admin">
+    <h2>Website monitors</h2>
+    <input id="mUrl" placeholder="https://yourclient.com">
+    <div class="row"><button id="mAdd">Add monitor</button></div>
+    <div id="mList"></div>
+  </div>
+
+  <div class="card">
+    <h2>History</h2>
+    <div class="row admin"><button class="alt" id="hClear">Clear history</button></div>
+    <div id="hList"></div>
+  </div>
+
+  <div class="card admin">
+    <h2>Users</h2>
+    <input id="uName" placeholder="Username">
+    <div class="row">
+      <input id="uPass" type="password" placeholder="Password (8+ chars)">
+      <select id="uRole">
+        <option value="member">Member (control)</option>
+        <option value="viewer">Viewer (read only)</option>
+        <option value="admin">Admin</option>
+      </select>
+    </div>
+    <div class="row"><button id="uAdd">Add user</button></div>
+    <div id="uList"></div>
+  </div>
+  <div id="err2" style="color:var(--bad);font-size:13px;min-height:18px"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+let role = 'viewer', es = null, dndOn = false;
+
+async function api(path, method = 'GET', body) {
+  const r = await fetch(path, {
+    method, credentials: 'same-origin',
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (r.status === 401 && path !== '/api/login') { showLogin(); throw new Error('login'); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || 'request failed');
+  return data;
+}
+function fail(e) { if (e.message !== 'login') $('err2').textContent = e.message; setTimeout(() => $('err2').textContent = '', 4000); }
+function act(fn) { return async (...a) => { try { await fn(...a); } catch (e) { fail(e); } }; }
+function row(html, onDel) {
+  const d = document.createElement('div'); d.className = 'item';
+  d.innerHTML = html;
+  if (onDel) { const b = document.createElement('button'); b.className = 'del'; b.textContent = 'Delete'; b.onclick = act(onDel); d.appendChild(b); }
+  return d;
+}
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ago = (iso) => new Date(iso.endsWith('Z') ? iso : iso.replace(' ', 'T') + 'Z').toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
+
+function showLogin() { $('appView').classList.add('hide'); $('loginView').classList.remove('hide'); if (es) es.close(); }
+
+let started = false;
+async function showApp(me) {
+  role = me.role;
+  $('loginView').classList.add('hide'); $('appView').classList.remove('hide');
+  document.querySelectorAll('.ctl').forEach((e) => e.classList.toggle('hide', role === 'viewer'));
+  document.querySelectorAll('.admin').forEach((e) => e.classList.toggle('hide', role !== 'admin'));
+  setDev(me.online); setDnd(me.dnd);
+  if (!started && role !== 'viewer') { started = true; initFaces(); initMap(); initPad(); }
+  if (map) setTimeout(() => map.invalidateSize(), 100);
+  loadAll();
+  if (es) es.close();
+  es = new EventSource('/api/stream');
+  es.addEventListener('status', (e) => setDev(JSON.parse(e.data).online));
+  es.addEventListener('notification', loadHistory);
+  es.addEventListener('pomodoro', loadStats);
+}
+function setDev(on) { $('dev').textContent = on ? 'device online' : 'device offline'; $('dev').classList.toggle('on', !!on); }
+function setDnd(on) { dndOn = !!on; $('dnd').textContent = 'Do not disturb: ' + (on ? 'on' : 'off'); $('dnd').classList.toggle('on', !!on); $('dnd').classList.toggle('alt', !on); }
+
+async function loadAll() { loadHistory(); loadStats(); if (role !== 'viewer') { loadSchedules(); loadMonitors(); } if (role === 'admin') loadUsers(); }
+
+async function loadHistory() {
+  const list = await api('/api/notifications?limit=30').catch(() => []);
+  $('hList').replaceChildren(...list.map((n) => row(`<span class="t">${esc(n.text)}<br><span class="mute">${esc(n.source)} · ${ago(n.created_at)}</span></span>`)));
+}
+async function loadStats() {
+  const s = await api('/api/pomodoro/stats').catch(() => null);
+  if (!s) return;
+  $('pToday').textContent = `Today: ${s.today.sessions} sessions, ${s.today.minutes} min`;
+  const max = Math.max(1, ...s.days.map((d) => d.minutes));
+  $('pBars').replaceChildren(...s.days.map((d) => {
+    const b = document.createElement('div'); b.className = 'bar'; b.style.height = Math.round((d.minutes / max) * 100) + '%'; b.title = `${d.day}: ${d.minutes} min`; return b;
+  }));
+}
+async function loadSchedules() {
+  const list = await api('/api/schedules');
+  $('sList').replaceChildren(...list.map((s) => row(`<span class="t">${esc(s.text)}<br><span class="mute">${s.cron ? esc(s.cron) : ago(s.run_at)}</span></span>`, async () => { await api('/api/schedules/' + s.id, 'DELETE'); loadSchedules(); })));
+}
+async function loadMonitors() {
+  const list = await api('/api/monitors');
+  $('mList').replaceChildren(...list.map((m) => row(`<span class="t"><span class="dot ${m.up ? 'up' : ''}"></span>${esc(m.url)}</span>`, async () => { await api('/api/monitors/' + m.id, 'DELETE'); loadMonitors(); })));
+}
+async function loadUsers() {
+  const list = await api('/api/users');
+  $('uList').replaceChildren(...list.map((u) => row(`<span class="t">${esc(u.username)} <span class="mute">${u.role}</span></span>`, async () => { await api('/api/users/' + u.id, 'DELETE'); loadUsers(); })));
+}
+
+// ---------- login / basic controls ----------
+
+$('loginBtn').onclick = async () => {
+  try { await api('/api/login', 'POST', { username: $('lu').value, password: $('lp').value }); $('lp').value = ''; $('err').textContent = ''; showApp(await api('/api/me')); }
+  catch (e) { $('err').textContent = e.message; }
+};
+$('lp').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('loginBtn').click(); });
+$('logout').onclick = async () => { await api('/api/logout', 'POST'); showLogin(); };
+
+$('send').onclick = act(async () => { const t = $('msg').value.trim(); if (t) { await api('/api/send', 'POST', { text: t }); $('msg').value = ''; } });
+$('dnd').onclick = act(async () => setDnd((await api('/api/dnd', 'POST', { on: !dndOn })).dnd));
+document.querySelectorAll('.q').forEach((b) => b.onclick = act(() => api('/api/send', 'POST', { text: b.dataset.q })));
+document.querySelectorAll('[data-mode]').forEach((b) => b.onclick = act(() => api('/api/mode', 'POST', { mode: b.dataset.mode })));
+$('bright').oninput = (e) => $('bv').textContent = e.target.value;
+$('bright').onchange = act((e) => api('/api/brightness', 'POST', { value: e.target.value }));
+$('pStart').onclick = act(() => api('/api/pomodoro/start', 'POST', { minutes: $('mins').value }));
+$('pStop').onclick = act(() => api('/api/pomodoro/stop', 'POST'));
+
+async function initFaces() {
+  const { faces } = await api('/api/faces');
+  $('faceGrid').replaceChildren(...faces.map((f) => {
+    const b = document.createElement('button'); b.className = 'alt'; b.textContent = f === 'auto' ? 'Auto cycle' : f[0].toUpperCase() + f.slice(1);
+    b.onclick = act(() => api('/api/face', 'POST', { name: f })); return b;
+  }));
+}
+
+// ---------- animated text ----------
+
+const DEFAULT_SPEED = { typewriter: 60, scroll: 25, wave: 40, words: 50 };
+$('aEffect').onchange = () => { $('aSpeed').value = DEFAULT_SPEED[$('aEffect').value]; $('aSv').textContent = $('aSpeed').value; };
+$('aSpeed').oninput = (e) => $('aSv').textContent = e.target.value;
+$('aPlay').onclick = act(() => api('/api/anim', 'POST', { text: $('aText').value.trim(), effect: $('aEffect').value, speed: +$('aSpeed').value }));
+
+// ---------- stat ----------
+
+$('stSend').onclick = act(() => api('/api/stat', 'POST', { label: $('stLabel').value.trim(), value: $('stValue').value.trim(), show: true }));
+
+// ---------- navigation ----------
+
+let map = null, routeLayer = null, destMarker = null, meMarker = null;
+let dest = null, route = null, steps = [], coords = [], idx = 1, pos = null;
+let watchId = null, simTimer = null, wakeLock = null;
+let lastKey = '', lastSentAt = 0, lastReroute = 0, navOn = false;
+
+function initMap() {
+  map = L.map('map').setView([23.0225, 72.5714], 12);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+}
+
+function hav(a, b) {
+  const R = 6371000, rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+function distToSeg(p, a, b) {
+  const k = Math.cos(p.lat * Math.PI / 180), m = 111320;
+  const px = (p.lon - a.lon) * k * m, py = (p.lat - a.lat) * m;
+  const bx = (b.lon - a.lon) * k * m, by = (b.lat - a.lat) * m;
+  const len2 = bx * bx + by * by;
+  let t = len2 ? (px * bx + py * by) / len2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - t * bx, py - t * by);
+}
+function minDistToRoute(p) {
+  let best = Infinity;
+  for (let i = 0; i < coords.length - 1; i++) best = Math.min(best, distToSeg(p, coords[i], coords[i + 1]));
+  return best;
+}
+function fmtDist(m) {
+  if (m >= 1000) return (m / 1000).toFixed(1) + ' km';
+  const r = m > 200 ? 50 : 10;
+  return Math.max(0, Math.round(m / r) * r) + ' m';
+}
+function modToDir(m) {
+  return { 'straight': 'straight', 'slight right': 'slight_right', 'right': 'right', 'sharp right': 'sharp_right',
+    'uturn': 'uturn', 'sharp left': 'sharp_left', 'left': 'left', 'slight left': 'slight_left' }[m] || 'straight';
+}
+const stepLoc = (st) => ({ lat: st.maneuver.location[1], lon: st.maneuver.location[0] });
+
+async function searchPlace() {
+  const q = $('nSearch').value.trim();
+  if (!q) return;
+  const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&q=' + encodeURIComponent(q));
+  const list = await r.json();
+  if (!list.length) throw new Error('No places found');
+  $('nResults').replaceChildren(...list.map((p) => {
+    const d = row(`<span class="t">${esc(p.display_name)}</span>`); d.classList.add('pick');
+    d.onclick = () => {
+      dest = { lat: +p.lat, lon: +p.lon, name: p.display_name.split(',')[0] };
+      if (destMarker) destMarker.remove();
+      destMarker = L.marker([dest.lat, dest.lon]).addTo(map);
+      map.setView([dest.lat, dest.lon], 14);
+      $('nResults').replaceChildren();
+      $('navInfo').textContent = 'Destination: ' + dest.name;
+    };
+    return d;
+  }));
+}
+$('nFind').onclick = act(searchPlace);
+$('nSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('nFind').click(); });
+
+function getPosition() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error('This browser has no location access'));
+    navigator.geolocation.getCurrentPosition((p) => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
+      () => reject(new Error('Allow location access to navigate')), { enableHighAccuracy: true, timeout: 15000 });
+  });
+}
+
+async function fetchRoute(from) {
+  const url = `https://routing.openstreetmap.de/${$('nProf').value}/route/v1/driving/${from.lon},${from.lat};${dest.lon},${dest.lat}?steps=true&geometries=geojson&overview=full`;
+  const j = await (await fetch(url)).json();
+  if (j.code !== 'Ok') throw new Error('No route found');
+  route = j.routes[0];
+  steps = route.legs[0].steps;
+  coords = route.geometry.coordinates.map((c) => ({ lat: c[1], lon: c[0] }));
+  idx = steps.length > 1 ? 1 : 0;
+  if (routeLayer) routeLayer.remove();
+  routeLayer = L.geoJSON(route.geometry, { style: { color: '#2dd4bf', weight: 5 } }).addTo(map);
+  map.fitBounds(routeLayer.getBounds(), { padding: [20, 20] });
+}
+
+function pushNav(dir, dist, street) {
+  const key = dir + '|' + dist + '|' + street;
+  const now = Date.now();
+  if ((key !== lastKey && now - lastSentAt > 2000) || now - lastSentAt > 30000) {
+    lastKey = key; lastSentAt = now;
+    api('/api/nav', 'POST', { dir, dist, street }).catch(() => {});
+  }
+}
+
+function onPos(p) {
+  pos = p;
+  if (!meMarker) meMarker = L.circleMarker([p.lat, p.lon], { radius: 7, color: '#fff', fillColor: '#3b82f6', fillOpacity: 1 }).addTo(map);
+  else meMarker.setLatLng([p.lat, p.lon]);
+  if (!route || !navOn) return;
+
+  while (idx < steps.length - 1 && hav(p, stepLoc(steps[idx])) < 25) idx++;
+  const st = steps[idx];
+  const d = hav(p, stepLoc(st));
+  const arrive = st.maneuver.type === 'arrive';
+  const dir = arrive ? 'arrive' : modToDir(st.maneuver.modifier);
+  const street = arrive ? dest.name : (st.name || st.ref || '');
+  const distText = arrive && d < 30 ? 'Arrived' : fmtDist(d);
+  $('navInfo').textContent = `${dir.replace('_', ' ')} in ${distText}${street ? ' onto ' + street : ''}`;
+  pushNav(dir, distText, street);
+
+  if (Date.now() - lastReroute > 20000 && minDistToRoute(p) > 80) {
+    lastReroute = Date.now();
+    $('navInfo').textContent = 'Off route, finding a new way...';
+    fetchRoute(p).catch(() => {});
+  }
+}
+
+async function startNav(simulate) {
+  if (!dest) throw new Error('Search and pick a destination first');
+  stopNav(true);
+  const from = await getPosition();
+  await fetchRoute(from);
+  navOn = true; lastKey = ''; lastSentAt = 0; lastReroute = Date.now();
+  onPos(from);
+  if (simulate) {
+    let i = 0;
+    simTimer = setInterval(() => {
+      if (i >= coords.length) { clearInterval(simTimer); return; }
+      onPos(coords[i]); i += 2;
+    }, 700);
+  } else {
+    watchId = navigator.geolocation.watchPosition((p) => onPos({ lat: p.coords.latitude, lon: p.coords.longitude }),
+      () => fail(new Error('Lost GPS signal')), { enableHighAccuracy: true, maximumAge: 2000 });
+    try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
+  }
+}
+function stopNav(quiet) {
+  navOn = false;
+  if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+  if (simTimer) { clearInterval(simTimer); simTimer = null; }
+  if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+  if (!quiet) { api('/api/nav/stop', 'POST').catch(() => {}); $('navInfo').textContent = 'Navigation stopped'; }
+}
+$('nStart').onclick = act(() => startNav(false));
+$('nSim').onclick = act(() => startNav(true));
+$('nStop').onclick = () => stopNav(false);
+
+// ---------- drawing pad (128x64, one bit per pixel) ----------
+
+const PW = 128, PH = 64;
+const px = new Uint8Array(PW * PH);
+let padCtx, offCtx, offData, tool = 1, drawing = false;
+
+function initPad() {
+  const cv = $('pad'); cv.width = PW * 4; cv.height = PH * 4;
+  padCtx = cv.getContext('2d'); padCtx.imageSmoothingEnabled = false;
+  const off = document.createElement('canvas'); off.width = PW; off.height = PH;
+  offCtx = off.getContext('2d'); offData = offCtx.createImageData(PW, PH);
+  paintPad();
+  const at = (e) => { const r = cv.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / r.width * PW), Math.floor((e.clientY - r.top) / r.height * PH)]; };
+  const stamp = (e) => {
+    const [x, y] = at(e), s = +$('dSize').value;
+    for (let dy = 0; dy < s; dy++) for (let dx = 0; dx < s; dx++) {
+      const X = x + dx, Y = y + dy;
+      if (X >= 0 && X < PW && Y >= 0 && Y < PH) px[Y * PW + X] = tool;
+    }
+    paintPad();
+  };
+  cv.addEventListener('pointerdown', (e) => { drawing = true; cv.setPointerCapture(e.pointerId); stamp(e); });
+  cv.addEventListener('pointermove', (e) => { if (drawing) stamp(e); });
+  cv.addEventListener('pointerup', () => drawing = false);
+  const setTool = (t) => { tool = t; $('dDraw').classList.toggle('on', t === 1); $('dErase').classList.toggle('on', t === 0); $('dDraw').classList.toggle('alt', t !== 1); $('dErase').classList.toggle('alt', t !== 0); };
+  $('dDraw').onclick = () => setTool(1); $('dErase').onclick = () => setTool(0); setTool(1);
+  $('dClear').onclick = () => { px.fill(0); paintPad(); };
+  $('dInvert').onclick = () => { for (let i = 0; i < px.length; i++) px[i] ^= 1; paintPad(); };
+  $('dImg').onclick = () => $('dFile').click();
+  $('dFile').onchange = (e) => { const f = e.target.files[0]; if (f) importImage(f); e.target.value = ''; };
+  $('dSend').onclick = act(sendPad);
+}
+
+function paintPad() {
+  const d = offData.data;
+  for (let i = 0; i < px.length; i++) {
+    const v = px[i] ? 255 : 0;
+    d[i * 4] = px[i] ? 45 : 0; d[i * 4 + 1] = px[i] ? 212 : 0; d[i * 4 + 2] = px[i] ? 191 : 0; d[i * 4 + 3] = 255;
+  }
+  offCtx.putImageData(offData, 0, 0);
+  padCtx.imageSmoothingEnabled = false;
+  padCtx.drawImage(offCtx.canvas, 0, 0, PW * 4, PH * 4);
+}
+
+function importImage(file) {
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas'); c.width = PW; c.height = PH;
+    const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, PW, PH);
+    const s = Math.min(PW / img.width, PH / img.height);
+    const w = img.width * s, h = img.height * s;
+    g.drawImage(img, (PW - w) / 2, (PH - h) / 2, w, h);
+    const data = g.getImageData(0, 0, PW, PH).data;
+    const gray = new Float32Array(PW * PH);
+    for (let i = 0; i < gray.length; i++) gray[i] = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
+    for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
+      const i = y * PW + x, old = gray[i], nw = old < 128 ? 0 : 255, err = old - nw;
+      px[i] = nw ? 1 : 0;
+      if (x + 1 < PW) gray[i + 1] += err * 7 / 16;
+      if (y + 1 < PH) {
+        if (x > 0) gray[i + PW - 1] += err * 3 / 16;
+        gray[i + PW] += err * 5 / 16;
+        if (x + 1 < PW) gray[i + PW + 1] += err * 1 / 16;
+      }
+    }
+    paintPad(); URL.revokeObjectURL(img.src);
+  };
+  img.src = URL.createObjectURL(file);
+}
+
+async function sendPad() {
+  const bytes = new Uint8Array(1024);
+  for (let y = 0; y < PH; y++) for (let bx = 0; bx < 16; bx++) {
+    let b = 0;
+    for (let bit = 0; bit < 8; bit++) if (px[y * PW + bx * 8 + bit]) b |= 1 << bit;
+    bytes[y * 16 + bx] = b;
+  }
+  let bin = ''; bytes.forEach((v) => bin += String.fromCharCode(v));
+  await api('/api/bitmap', 'POST', { data: btoa(bin) });
+}
+
+// ---------- reminders, monitors, history, users ----------
+
+$('sType').onchange = () => { const once = $('sType').value === 'once'; $('sTime').classList.toggle('hide', once); $('sDate').classList.toggle('hide', !once); };
+$('sAdd').onclick = act(async () => {
+  const text = $('sText').value.trim(), type = $('sType').value;
+  let body;
+  if (type === 'once') body = { text, runAt: new Date($('sDate').value).toISOString() };
+  else { const [h, m] = $('sTime').value.split(':').map(Number); body = { text, cron: `${m} ${h} * * ${type === 'weekdays' ? '1-5' : '*'}` }; }
+  await api('/api/schedules', 'POST', body); $('sText').value = ''; loadSchedules();
+});
+$('mAdd').onclick = act(async () => { await api('/api/monitors', 'POST', { url: $('mUrl').value.trim() }); $('mUrl').value = ''; loadMonitors(); });
+$('hClear').onclick = act(async () => { await api('/api/notifications', 'DELETE'); loadHistory(); });
+$('uAdd').onclick = act(async () => { await api('/api/users', 'POST', { username: $('uName').value.trim(), password: $('uPass').value, role: $('uRole').value }); $('uName').value = ''; $('uPass').value = ''; loadUsers(); });
+
+api('/api/me').then(showApp).catch(showLogin);
+</script>
+</body>
+</html>
